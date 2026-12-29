@@ -3,15 +3,28 @@
 What the fork adds on top of Fossify Messages, newest first. Upstream's own history is in
 `CHANGELOG.md`, which is kept exactly as upstream writes it.
 
-## Unreleased
+## 1.10.3+010 — 2026-12-29
 
 ### 白い熊 メッセージ
 
-- **The “Undo” pill of the undo bar is a pill of normal height** and stands clear of the bar's frame, instead of being as tall as the bar and touching it (Commons `7.1.3-sk5`; built as `1.10.3+007`).
-- **A screenshot of a conversation keeps a link that opens it again.** Asked by 白い熊 自由作業盤 at a screenshot (`screen_state`), the app says which conversation is in front — its name and the link `shiroikuma-messeji://conversation?thread=<id>` — and **nothing of what is written in it**: no message text, no number.
-- **No number gets into a screenshot either**: for a sender who is not a contact the header shows the number, and the app then gives no name at all; 白い熊 自由作業盤 names the picture after the app.
+Built on **Fossify Messages 1.10.3** · app id `shiroikuma.messeji`, so it installs side-by-side with the official build. Needs the patched **Commons `7.1.3-sk5`** to build. Contains the builds `1.10.3+007` to `1.10.3+010`.
+
+#### 🔗 A screenshot of a conversation keeps a link to it
+
+- **A screenshot of a conversation keeps a link that opens it again.** Asked by 白い熊 自由作業盤 at a screenshot (`screen_state`), the app says which conversation is in front — its name and the link `shiroikuma-messeji://conversation?thread=<id>` — and **nothing of what is written in it**: no message text, no number (built as `1.10.3+009`).
+- **No number gets into a screenshot either**: for a sender who is not a contact the header shows the number, and the app then gives no name at all; 白い熊 自由作業盤 names the picture after the app (built as `1.10.3+010`).
 - **The link only opens.** It is taken by a small activity of its own that reads the thread id and nothing else, so no link can write or send a message; a conversation that is gone opens the list, and a locked app asks for its unlocking first.
-- **The version code is a plain number of its own**, one higher with every build; it is no longer computed from upstream's code and the build counter.
+- **Only the checked callers get an answer** — the same gate as every other automation method; the recycle bin answers that no conversation is on the screen.
+
+#### ↩️ The undo bar
+
+- **The “Undo” pill of the undo bar is a pill of normal height** and stands clear of the bar's frame, instead of being as tall as the bar and touching it (Commons `7.1.3-sk5`; built as `1.10.3+007`).
+
+#### 🔧 Under the hood
+
+- **The version code is a plain number of its own**, one higher with every build; it is no longer computed from upstream's code and the build counter (from `1.10.3+008`).
+- **This changelog is a file of its own**, `CHANGELOG-shiroikuma.md`; `CHANGELOG.md` is upstream's again, word for word.
+- **The repository carries no skills and no tracked settings of its own any more**; sync, commit and release follow the rules shared by all 白い熊 forks.
 
 ## 1.10.3+006 — 2026-11-26
 
