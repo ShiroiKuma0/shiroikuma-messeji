@@ -34,10 +34,9 @@ val forkBuildNumber = project.property("BUILD_NUMBER").toString().toInt()
 // it. gradle.properties keeps storing the bare integer; only its rendering is padded.
 val forkVersionName = "${project.property("VERSION_NAME")}+${"%03d".format(forkBuildNumber)}"
 
-// The versionCode is arithmetic, not a string, so padding cannot touch it: 23 * 10000 + 11 = 230011,
-// still strictly greater than the 230010 that preceded it. Upgrades over an installed build are
-// unaffected by the rename.
-val forkVersionCode = project.property("VERSION_CODE").toString().toInt() * 10000 + forkBuildNumber
+// The versionCode is a plain number of its own, kept in gradle.properties beside the counter: one
+// higher with every build, never reset and not computed from the version or the counter.
+val forkVersionCode = project.property("FORK_VERSION_CODE").toString().toInt()
 
 base {
     archivesName = "shiroikuma-messeji_${forkVersionName}_arm64-v8a"
@@ -155,7 +154,7 @@ detekt {
 }
 
 tasks.register("buildFoss") {
-    description = "Build the foss release APK, copy it to ~/tmp, and bump BUILD_NUMBER for next time."
+    description = "Build the foss release APK, copy it to ~/tmp, and raise BUILD_NUMBER and FORK_VERSION_CODE."
     dependsOn("assembleFossRelease")
     doLast {
         val apkName = "shiroikuma-messeji_${forkVersionName}_arm64-v8a.apk"
@@ -169,17 +168,16 @@ tasks.register("buildFoss") {
             println("\u001b[1;36m>>> versionCode $forkVersionCode\u001b[0m")
         } ?: throw GradleException("No APK found in $outputDir")
 
-        // Auto-increment BUILD_NUMBER for the next build.
+        // Raise the counter and the version code for the next build.
         val propsFile = rootProject.file("gradle.properties")
-        val currentBuildNumber = forkBuildNumber
-        val nextBuildNumber = currentBuildNumber + 1
+        val nextBuildNumber = forkBuildNumber + 1
+        val nextVersionCode = forkVersionCode + 1
         propsFile.writeText(
-            propsFile.readText().replace(
-                "BUILD_NUMBER=$currentBuildNumber",
-                "BUILD_NUMBER=$nextBuildNumber"
-            )
+            propsFile.readText()
+                .replace(Regex("(?m)^BUILD_NUMBER=.*$"), "BUILD_NUMBER=$nextBuildNumber")
+                .replace(Regex("(?m)^FORK_VERSION_CODE=.*$"), "FORK_VERSION_CODE=$nextVersionCode")
         )
-        println("\u001b[1;36m>>> BUILD_NUMBER bumped to $nextBuildNumber\u001b[0m")
+        println("\u001b[1;36m>>> BUILD_NUMBER raised to $nextBuildNumber, FORK_VERSION_CODE to $nextVersionCode\u001b[0m")
     }
 }
 
