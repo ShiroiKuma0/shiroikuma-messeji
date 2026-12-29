@@ -115,6 +115,7 @@ import org.fossify.messages.R
 import org.fossify.messages.adapters.AttachmentsAdapter
 import org.fossify.messages.adapters.AutoCompleteTextViewAdapter
 import org.fossify.messages.adapters.ThreadAdapter
+import org.fossify.messages.automation.ScreenState
 import org.fossify.messages.databinding.ActivityThreadBinding
 import org.fossify.messages.databinding.ItemSelectedContactBinding
 import org.fossify.messages.databinding.ItemSimChoiceBinding
@@ -322,6 +323,7 @@ class ThreadActivity : SimpleActivity() {
         applyHeaderColor()
 
         isActivityVisible = true
+        ScreenState.shown(this)
         applySimSelectorSize() // fork: pick up a size changed on the UI settings page
 
         notificationManager.cancel(threadId.hashCode())
@@ -365,6 +367,7 @@ class ThreadActivity : SimpleActivity() {
         saveDraftMessage()
         bus?.post(Events.RefreshConversations())
         isActivityVisible = false
+        ScreenState.hidden(this)
     }
 
     override fun onStop() {
@@ -1246,6 +1249,22 @@ class ThreadActivity : SimpleActivity() {
                 tooltipText = getString(org.fossify.commons.R.string.more_info)
             }
         }
+    }
+
+    /**
+     * What `screen_state` may tell about this screen: the thread id and the name its header shows —
+     * or null when no conversation that a link could open again is in front (not resumed, opened
+     * from the recycle bin, or not loaded yet). Main thread.
+     *
+     * The name is empty when the header shows a number instead of a name — a sender who is not a
+     * contact, a short code, a group of unknown numbers — so that no number gets into the name or
+     * the data of a screenshot (白い熊, 2026-12-29). A header without a single letter is a number.
+     */
+    fun shownConversation(): Pair<Long, String>? {
+        if (!isActivityVisible || isRecycleBin || threadId <= 0L) return null
+        val title = binding.threadHeaderTitle.text?.toString().orEmpty()
+            .ifEmpty { binding.threadToolbar.title?.toString().orEmpty() }
+        return threadId to title.takeIf { shown -> shown.any { it.isLetter() } }.orEmpty()
     }
 
     private fun setupThreadTitle() {

@@ -94,6 +94,8 @@ class AutomationProvider : ContentProvider() {
         BridgeMethods.handle(ctx, method, arg, extras, callingPackage.orEmpty())?.let { return it }
         return when (method) {
             METHOD_DESCRIBE -> ok(describe(ctx))
+            // which conversation is on the screen, as a link — its own flat answer, see ScreenState
+            ScreenState.METHOD -> ScreenState.call()
             METHOD_EXPORT -> start(ctx, extras, importing = false)
             METHOD_IMPORT -> start(ctx, extras, importing = true)
             METHOD_CANCEL -> {

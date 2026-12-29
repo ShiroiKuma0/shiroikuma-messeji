@@ -78,6 +78,21 @@ A separate **data door** lets 白い熊 応用管理 back this app up *with its 
 
 **Restoring exists only here** — never as a broadcast. An import overwrites this app's data, and an unauthenticated door to that would let any app on the phone rewrite your message history.
 
+## 🔗 A screenshot of a conversation keeps a link to it
+
+When 白い熊 自由作業盤 takes a screenshot while a conversation is open, it asks this app what is on the screen — the method `screen_state` of the same provider, `content://shiroikuma.messeji.automation`, behind the same caller check. The answer is a flat bundle of strings:
+
+| key | value |
+| --- | --- |
+| `result` | `OK`, or `ERROR:<why>` — an error means “no link”, never a fault |
+| `kind` | `conversation` |
+| `title` | the name of the conversation as its header shows it — empty when the header shows a number instead of a name |
+| `url` | `shiroikuma-messeji://conversation?thread=<thread id>` |
+
+**No message text leaves the app this way** — no words, no number, no address; the link carries the thread id alone. The list of conversations, settings, a conversation opened from the recycle bin and the app's lock answer `ERROR:no conversation on the screen`; a main thread that does not answer within 1.5 s gives `ERROR:busy`.
+
+The link is opened with `Intent(ACTION_VIEW, Uri.parse(url)).setPackage("shiroikuma.messeji")` — that is how 白い熊 書類管理 opens the link of a filed picture. It **only opens**: nothing in a link can fill the compose field or send a message, and it needs no token. A conversation that no longer exists opens the list; a locked app asks for its unlocking first.
+
 **And the restore cannot lie about what it wrote.** Android only lets the *default SMS app* write to the message store, and it enforces that by quietly discarding every insert while still answering as though it worked — so a restore can report thousands of messages into an empty phone and be believed. Every message is now **read back** after it is written, and only a confirmed one is counted; if the store takes nothing, the restore **stops after fifty** rather than spending thousands of round trips proving it. What comes back is not a code but an instruction: whether the app is not the SMS app yet, or is *shown* as the SMS app while Android still refuses the writes — a real state, and a different fix — with the steps to put it right and the reassurance that the messages are still in the backup.
 
 ---

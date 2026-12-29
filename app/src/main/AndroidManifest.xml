@@ -99,6 +99,24 @@
             android:parentActivityName=".activities.MainActivity"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Opens a link of ours (shiroikuma-messeji://conversation?thread=<id>), the one screen_state
+             hands out with a screenshot. Exported for 白い熊 書類管理; it reads the thread id and
+             nothing else, so it can only open a conversation, never write or send. Not BROWSABLE:
+             a web page has no business opening conversations. -->
+        <activity
+            android:name=".activities.OpenLinkActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data
+                    android:host="conversation"
+                    android:scheme="shiroikuma-messeji" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".activities.NewConversationActivity"
             android:configChanges="orientation"

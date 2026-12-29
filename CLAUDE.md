@@ -110,6 +110,14 @@ There are no unit or instrumented tests in this repository.
   `MmsReceivedReceiver` made for that one download — the library's `onReceive` is `final` and gives its
   callbacks no transaction id. The acknowledgement goes out through `SmsManager.sendMultimediaMessage` on
   the notification's subscription; the result lands in `receivers/MmsAckReceiver`.
+- **`screen_state`** (`automation/ScreenState.kt`, from 1.10.3+009): the automation provider tells a
+  checked caller — 白い熊 自由作業盤, at a screenshot — which conversation is in front: `kind`
+  `conversation`, `title`, and `url` = `shiroikuma-messeji://conversation?thread=<id>`. **Never any message
+  text, number or address** — the `title` is empty when the header shows a number instead of a name
+  (from 1.10.3+010). `ThreadActivity` registers itself in `onResume` / `onPause`; the answer is
+  read on the main thread with a 1.5 s limit. The link is taken by the exported
+  `activities/OpenLinkActivity`, which reads the thread id and nothing else — it only opens (a gone
+  conversation opens the list). Keep it that way: no body, number or attachment through that activity.
 - **Diagnostics** (`helpers/Diag.kt`, section “Diagnostics” on the UI page): every kind behind its own
   switch, off by default, files in `Android/data/<app id>/files/diag/` as `.txt`. The one kind so far is
   `mms` (“MMS transport”). Follows the global diagnostics-ui-settings skill.
