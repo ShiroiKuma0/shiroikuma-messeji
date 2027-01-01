@@ -10,7 +10,7 @@ A fork of [Fossify Messages](https://github.com/FossifyOrg/Messages) with **majo
 
 Installs **side-by-side** with Fossify Messages (app id `shiroikuma.messeji`).
 
-**📥 Latest release: [`1.10.3+010`](https://github.com/ShiroiKuma0/shiroikuma-messeji/releases/latest)** — [all releases & APK downloads »](https://github.com/ShiroiKuma0/shiroikuma-messeji/releases)
+**📥 Latest release: [`1.10.3+013`](https://github.com/ShiroiKuma0/shiroikuma-messeji/releases/latest)** — [all releases & APK downloads »](https://github.com/ShiroiKuma0/shiroikuma-messeji/releases)
 
 </div>
 
@@ -115,9 +115,15 @@ Contacts without a photo get a brush-stroke yellow 人 glyph instead of the gene
 
 ---
 
+## 📂 One file dialog, one share dialog
+
+Attaching, saving, importing and exporting all open the **file dialog of the 白い熊 apps** — five looks for the list, the directories used last, and a search by name, tags or regular expression through everything below — and sharing opens their **share dialog**, whose pills can be moved, renamed, recoloured and hidden. Android's picker and share sheet never appear. The file dialog needs the access to all files, which the app asks for at its start. Every colour of both is set on the UI page.
+
+---
+
 ## 🌈 Alpha-capable color picker with recents
 
-The theme color picker adds an **alpha/transparency slider** (the stock one is opaque-only) and a shared recently-used-colors row, so translucent element colors are a first-class option.
+The theme color picker adds an **alpha/transparency slider** (the stock one is opaque-only), sliders for red, green and blue with a preview, and a shared recently-used-colors row, so translucent element colors are a first-class option.
 
 ---
 

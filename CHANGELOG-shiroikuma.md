@@ -3,17 +3,17 @@
 What the fork adds on top of Fossify Messages, newest first. Upstream's own history is in
 `CHANGELOG.md`, which is kept exactly as upstream writes it.
 
-## Unreleased
+## 1.10.3+013 — 2027-01-01
 
 ### 白い熊 メッセージ
 
-Needs the patched **Commons `7.1.3-sk12`** to build.
+Built on **Fossify Messages 1.10.3** · app id `shiroikuma.messeji`, so it installs side-by-side with the official build. Needs the patched **Commons `7.1.3-sk12`** to build. Contains the builds `1.10.3+011` to `1.10.3+013`.
 
 #### 📂 One file dialog for everything
 
 - **Attaching, saving, importing and exporting open the file dialog of the 白い熊 apps** instead of Android's picker: attachments, backups of the messages, blocked keywords, fonts, your own picture, the app's exports and the diagnostics. Android's picker never comes any more: without the access to all files the dialog asks for it each time, and “Not now” chooses nothing.
 - **The app asks for “Access to all files” when you start it**, with a word why, as long as it is not granted.
-- **Attachments saved together never replace a file that is there**: a taken name gets a number. An attachment without an ending gets that of its type.
+- **Attachments saved together never replace a file that is there**: a taken name gets a number. An attachment without an ending gets that of its type, and the name a sender gave it cannot lead out of the directory you chose.
 - **Folding the phone no longer loses an export or a save** whose file dialog is open.
 
 #### 📤 Our own share dialog
@@ -24,6 +24,11 @@ Needs the patched **Commons `7.1.3-sk12`** to build.
 
 - **Two new sections, “Share dialog” and “File dialog”**: every colour of both, the access to all files, the tag list for the search by tags and four measures of the filters.
 - **The colour picker has sliders for red, green and blue, and a preview.**
+- **The dim gold of explanations is one colour** for the UI page and the new dialogs.
+
+#### 🌐 Languages
+
+- **Every new text is there in Japanese too.**
 
 ## 1.10.3+010 — 2026-12-29
 
