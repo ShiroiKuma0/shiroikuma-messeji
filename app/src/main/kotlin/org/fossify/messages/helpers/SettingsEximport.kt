@@ -15,6 +15,7 @@ import android.provider.MediaStore
 import android.provider.Telephony
 import androidx.annotation.StringRes
 import androidx.documentfile.provider.DocumentFile
+import org.fossify.commons.filedialog.SkFiles
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -136,7 +137,7 @@ object SettingsEximport {
         "initial_widget_height", "widget_id_to_measure",
         // the flag of the slot-to-role move: an archive that carried it would stop the move from
         // running over the very colours it brings
-        UI_ROLES_MIGRATED_KEY, "ui_roles_migrated",
+        UI_ROLES_MIGRATED_KEY, "ui_roles_migrated", "ui_roles_migrated_2",
     )
 
     private val THEME_KEYS = setOf(
@@ -173,8 +174,7 @@ object SettingsEximport {
         .edit().putString(KEY_DIR_URI, uri.toString()).apply()
 
     fun exportDir(context: Context): DocumentFile? = getDirUri(context)
-        ?.let { runCatching { DocumentFile.fromTreeUri(context, it) }.getOrNull() }
-        ?.takeIf { it.isDirectory }
+        ?.let { SkFiles.document(context, it) }
 
     fun exportFileName(): String = EXPORT_PREFIX + "_" +
         SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(Date()) + EXPORT_SUFFIX
@@ -663,7 +663,7 @@ object SettingsEximport {
         }
 
         val dir = exportDir(context) ?: return null
-        val file = dir.createFile("application/zip", name) ?: error("cannot create a file in ${dir.name}")
+        val file = createNewFile(dir, "application/zip", name) ?: error("cannot create a file in ${dir.name}")
         return Target(
             displayPath = displayPathOf(file.uri),
             open = { context.contentResolver.openOutputStream(file.uri) ?: error("cannot open ${file.uri}") },
@@ -737,6 +737,7 @@ object SettingsEximport {
      * so the automation reply names a path 白い熊 can actually open. Falls back to the URI.
      */
     private fun displayPathOf(uri: Uri): String {
+        if (SkFiles.isPath(uri)) return uri.path.orEmpty()
         val docId = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull() ?: return uri.toString()
         val volume = docId.substringBefore(':', "")
         val relative = docId.substringAfter(':', "")

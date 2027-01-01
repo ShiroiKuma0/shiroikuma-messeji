@@ -73,6 +73,8 @@ enum class ThemeSection(@StringRes val labelRes: Int) {
     MENUS(R.string.theme_group_menus),
     LISTS(R.string.theme_section_lists),
     BARS(R.string.theme_section_bars),
+    SHARE(org.fossify.commons.R.string.ui_roles_share),
+    FILES(org.fossify.commons.R.string.ui_roles_files),
 }
 
 // Subgroups within a section. A subgroup header is only drawn when its section has more than one
@@ -100,6 +102,8 @@ enum class ThemeGroup(val section: ThemeSection, @StringRes val labelRes: Int) {
     MENUS(ThemeSection.MENUS, R.string.theme_group_menus),
     LISTS(ThemeSection.LISTS, R.string.theme_section_lists),
     BARS(ThemeSection.BARS, R.string.theme_section_bars),
+    SHARE(ThemeSection.SHARE, org.fossify.commons.R.string.ui_roles_share),
+    FILES(ThemeSection.FILES, org.fossify.commons.R.string.ui_roles_files),
 }
 
 enum class ThemeSlot(
@@ -320,6 +324,7 @@ enum class ThemeSlot(
 val ThemeSlot.uiRole: UiRole?
     get() = when (this) {
         ThemeSlot.LINK -> UiRole.TEXT_LINK
+        ThemeSlot.SETTINGS_NOTE -> UiRole.TEXT_NOTE
         ThemeSlot.INPUT_TEXT -> UiRole.FIELD_TEXT
         ThemeSlot.INPUT_HINT -> UiRole.FIELD_HINT
         ThemeSlot.INPUT_FRAME -> UiRole.FIELD_LINE
@@ -373,7 +378,8 @@ fun unmappedUiRoles(): List<UiRole> {
 /**
  * One-time: a colour 白い熊 set on a slot before it became a commons role moves to that role. The key
  * carries a number that goes up whenever further slots are mapped, so the move runs once more for them
- * (2: the menu icons for view, share and block and the destructive menu row, Commons 7.1.3-sk4).
+ * (2: the menu icons for view, share and block and the destructive menu row, Commons 7.1.3-sk4;
+ * 3: the dim gold of explanations, Commons 7.1.3-sk10).
  */
 fun Context.migrateSlotsToUiRolesIfNeeded() {
     if (config.getThemeOverride(UI_ROLES_MIGRATED_KEY) != THEME_UNSET) return
@@ -388,7 +394,7 @@ fun Context.migrateSlotsToUiRolesIfNeeded() {
     config.setThemeOverride(UI_ROLES_MIGRATED_KEY, 1)
 }
 
-const val UI_ROLES_MIGRATED_KEY = "ui_roles_migrated_2"
+const val UI_ROLES_MIGRATED_KEY = "ui_roles_migrated_3"
 /** The effective color for a slot: the user's override if set, otherwise its inherited default. */
 fun Context.themeColor(slot: ThemeSlot): Int {
     if (!slot.isFoundation) slot.uiRole?.let { return uiColor(it) }

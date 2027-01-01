@@ -2,7 +2,6 @@ package org.fossify.messages.activities
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.result.contract.ActivityResultContracts
 import org.fossify.commons.activities.ManageBlockedNumbersActivity
 import org.fossify.commons.dialogs.ChangeDateTimeFormatDialog
 import org.fossify.commons.dialogs.ConfirmationDialog
@@ -18,6 +17,10 @@ import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.extensions.updateTextColors
 import org.fossify.commons.extensions.viewBinding
+import org.fossify.commons.filedialog.OpenFile
+import org.fossify.commons.filedialog.OpenRequest
+import org.fossify.commons.filedialog.SaveFile
+import org.fossify.commons.filedialog.SaveRequest
 import org.fossify.commons.helpers.FONT_SIZE_EXTRA_LARGE
 import org.fossify.commons.helpers.FONT_SIZE_LARGE
 import org.fossify.commons.helpers.FONT_SIZE_MEDIUM
@@ -26,7 +29,6 @@ import org.fossify.commons.helpers.NavigationIcon
 import org.fossify.commons.helpers.PROTECTION_FINGERPRINT
 import org.fossify.commons.helpers.SHOW_ALL_TABS
 import org.fossify.commons.helpers.ensureBackgroundThread
-import org.fossify.commons.helpers.isQPlus
 import org.fossify.commons.helpers.isTiramisuPlus
 import org.fossify.commons.models.RadioItem
 import org.fossify.messages.R
@@ -50,23 +52,15 @@ import org.fossify.messages.helpers.refreshConversations
 import java.util.Locale
 import kotlin.system.exitProcess
 import org.fossify.messages.extensions.ThemeSlot
+import org.fossify.messages.helpers.FileKinds
 import org.fossify.messages.extensions.themeColor
 
 class SettingsActivity : SimpleActivity() {
     private var blockedNumbersAtPause = -1
     private var recycleBinMessages = 0
-    private val messagesFileType = "application/json"
-    private val messageImportFileTypes = buildList {
-        add("application/json")
-        add("application/xml")
-        add("text/xml")
-        if (!isQPlus()) {
-            add("application/octet-stream")
-        }
-    }
 
     private val getContent =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        registerForActivityResult(OpenFile()) { uri ->
             if (uri != null) {
                 MessagesImporter(this).importMessages(uri)
             }
@@ -75,7 +69,7 @@ class SettingsActivity : SimpleActivity() {
     private var exportMessagesDialog: ExportMessagesDialog? = null
 
     private val saveDocument =
-        registerForActivityResult(ActivityResultContracts.CreateDocument(messagesFileType)) { uri ->
+        registerForActivityResult(SaveFile()) { uri ->
             if (uri != null) {
                 toast(org.fossify.commons.R.string.exporting)
                 exportMessagesDialog?.exportMessages(uri)
@@ -146,14 +140,14 @@ class SettingsActivity : SimpleActivity() {
     private fun setupMessagesExport() {
         binding.settingsExportMessagesHolder.setOnClickListener {
             exportMessagesDialog = ExportMessagesDialog(this) { fileName ->
-                saveDocument.launch("$fileName.json")
+                saveDocument.launch(SaveRequest(R.string.files_messages_save, FileKinds.MESSAGES, "$fileName.json"))
             }
         }
     }
 
     private fun setupMessagesImport() {
         binding.settingsImportMessagesHolder.setOnClickListener {
-            getContent.launch(messageImportFileTypes.toTypedArray())
+            getContent.launch(OpenRequest(R.string.files_messages_open, FileKinds.MESSAGES_TO_IMPORT))
         }
     }
 

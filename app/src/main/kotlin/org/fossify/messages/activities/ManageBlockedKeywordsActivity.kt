@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getTempFile
@@ -13,6 +12,11 @@ import org.fossify.commons.extensions.toast
 import org.fossify.commons.extensions.underlineText
 import org.fossify.commons.extensions.updateTextColors
 import org.fossify.commons.extensions.viewBinding
+import org.fossify.commons.filedialog.OpenFile
+import org.fossify.commons.filedialog.OpenRequest
+import org.fossify.commons.filedialog.SaveFile
+import org.fossify.commons.filedialog.SaveRequest
+import org.fossify.commons.filedialog.SkFiles
 import org.fossify.commons.helpers.ExportResult
 import org.fossify.commons.helpers.NavigationIcon
 import org.fossify.commons.helpers.ensureBackgroundThread
@@ -26,6 +30,7 @@ import org.fossify.messages.extensions.config
 import org.fossify.messages.extensions.toArrayList
 import org.fossify.messages.helpers.BlockedKeywordsExporter
 import org.fossify.messages.helpers.BlockedKeywordsImporter
+import org.fossify.messages.helpers.FileKinds
 import java.io.FileOutputStream
 import java.io.OutputStream
 import org.fossify.messages.extensions.ThemeSlot
@@ -91,9 +96,9 @@ class ManageBlockedKeywordsActivity : SimpleActivity(), RefreshRecyclerViewListe
     }
 
     private val createDocument =
-        registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        registerForActivityResult(SaveFile()) { uri ->
             try {
-                val outputStream = uri?.let { contentResolver.openOutputStream(it) }
+                val outputStream = uri?.let { SkFiles.write(this, it) }
                 if (outputStream != null) {
                     exportBlockedKeywordsTo(outputStream)
                 }
@@ -103,7 +108,7 @@ class ManageBlockedKeywordsActivity : SimpleActivity(), RefreshRecyclerViewListe
         }
 
     private val getContent =
-        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        registerForActivityResult(OpenFile()) { uri ->
             try {
                 if (uri != null) {
                     tryImportBlockedKeywordsFromFile(uri)
@@ -114,9 +119,8 @@ class ManageBlockedKeywordsActivity : SimpleActivity(), RefreshRecyclerViewListe
         }
 
     private fun tryImportBlockedKeywords() {
-        val mimeType = "text/plain"
         try {
-            getContent.launch(mimeType)
+            getContent.launch(OpenRequest(R.string.files_keywords_open, FileKinds.KEYWORDS))
         } catch (_: ActivityNotFoundException) {
             toast(org.fossify.commons.R.string.system_service_disabled, Toast.LENGTH_LONG)
         } catch (e: Exception) {
@@ -180,13 +184,9 @@ class ManageBlockedKeywordsActivity : SimpleActivity(), RefreshRecyclerViewListe
     }
 
     private fun tryExportBlockedNumbers() {
-        ExportBlockedKeywordsDialog(
-            activity = this,
-            path = config.lastBlockedKeywordExportPath,
-            hidePath = true
-        ) { file ->
+        ExportBlockedKeywordsDialog(this) { fileName ->
             try {
-                createDocument.launch(file.name)
+                createDocument.launch(SaveRequest(R.string.files_keywords_save, FileKinds.KEYWORDS, fileName))
             } catch (_: ActivityNotFoundException) {
                 toast(
                     org.fossify.commons.R.string.system_service_disabled,

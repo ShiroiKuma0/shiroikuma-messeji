@@ -33,7 +33,7 @@ class MessagesImporter(private val activity: SimpleActivity) {
         try {
             val fileType = activity.contentResolver.getType(uri).orEmpty()
             val isXml =
-                isXmlMimeType(fileType) || (uri.path?.endsWith("txt") == true && isFileXml(uri))
+                isXmlMimeType(fileType) || (hasTextEnding(uri) && isFileXml(uri))
             if (isXml) {
                 activity.toast(org.fossify.commons.R.string.importing)
                 getInputStreamFromUri(uri)!!.importXml()
@@ -208,6 +208,10 @@ class MessagesImporter(private val activity: SimpleActivity) {
             null
         }
     }
+
+    // A file from our own dialog comes without a type: its ending has to do.
+    private fun hasTextEnding(uri: Uri) =
+        uri.path?.lowercase()?.let { it.endsWith("txt") || it.endsWith("xml") } == true
 
     private fun isFileXml(uri: Uri): Boolean {
         val inputStream = getInputStreamFromUri(uri)

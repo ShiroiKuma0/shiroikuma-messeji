@@ -57,6 +57,7 @@ import org.fossify.commons.models.Release
 import org.fossify.messages.BuildConfig
 import org.fossify.messages.R
 import org.fossify.commons.R as CommonsR
+import org.fossify.commons.filedialog.FilesAccess
 import org.fossify.messages.adapters.ConversationsAdapter
 import org.fossify.messages.helpers.ConversationSwipeCallback
 import org.fossify.messages.adapters.SearchResultsAdapter
@@ -144,6 +145,7 @@ class MainActivity : SimpleActivity() {
         setupOptionsMenu()
 
         setupEdgeToEdge(padBottomImeAndSystem = listOf(binding.conversationsList))
+        FilesAccess.askAtStart(this, R.string.files_access_why)
 
         checkAndDeleteOldRecycleBinMessages()
         clearAllMessagesIfNeeded {

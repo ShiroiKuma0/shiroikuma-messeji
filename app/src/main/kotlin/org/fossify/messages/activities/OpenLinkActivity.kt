@@ -61,7 +61,11 @@ class OpenLinkActivity : Activity() {
     }
 
     private fun openList() {
-        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        // with an action: this is not a start by hand, after which the list asks for the files access
+        startActivity(
+            Intent(this, MainActivity::class.java).setAction(Intent.ACTION_VIEW)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        )
         finish()
     }
 }

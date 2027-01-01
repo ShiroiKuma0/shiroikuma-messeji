@@ -579,4 +579,28 @@
     <string name="attachment_note_audio">Audio</string>
     <string name="attachment_note_contact">Contact card</string>
     <string name="attachment_note_file">File</string>
+
+    <!-- The file dialog of the commons: what each file is for, and its rows on the UI page -->
+    <string name="files_access_why">白い熊 メッセージ needs access to all files to attach and save files, and to write its backups where you choose.</string>
+    <string name="files_kind_any">Files of every kind</string>
+    <string name="files_kind_video">Videos (MP4, 3GP, WebM and others)</string>
+    <string name="files_attach">A file to attach to the message</string>
+    <string name="files_attachment_save">An attachment of a message</string>
+    <string name="files_attachments_save">Where the attachments are saved</string>
+    <string name="files_messages_save">A backup of the messages</string>
+    <string name="files_messages_open">A backup of messages to import</string>
+    <string name="files_keywords_save">The list of blocked keywords</string>
+    <string name="files_keywords_open">A list of blocked keywords to import</string>
+    <string name="files_font">A font to add</string>
+    <string name="files_own_avatar">The picture beside your own messages</string>
+    <string name="files_exim_directory">Where the exports of the app are written</string>
+    <string name="files_exim_save">An export of the app’s settings and data</string>
+    <string name="files_exim_open">An export of the app to import</string>
+    <string name="files_diag_directory">Where the diagnostics are copied</string>
+    <string name="files_tag_list">Tag list</string>
+    <string name="files_tag_list_desc">The Org file by which the search of the file dialog knows your tags; all sister apps read the same one. Now: %s</string>
+    <string name="files_tag_list_unset">none</string>
+    <string name="files_tag_list_open">The tag list for the search by tags</string>
+    <string name="files_tag_list_clear">Use no tag list</string>
+    <string name="files_tag_list_no_path">This file has no path the app could read it by. Pick one on the phone’s storage.</string>
 </resources>

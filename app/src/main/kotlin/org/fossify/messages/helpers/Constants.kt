@@ -202,15 +202,10 @@ const val MESSAGES_LIMIT = 50
 const val MAX_MESSAGE_LENGTH = 5000
 
 // intent launch request codes
-const val PICK_PHOTO_INTENT = 42
-const val PICK_VIDEO_INTENT = 49
-const val PICK_SAVE_FILE_INTENT = 43
 const val CAPTURE_PHOTO_INTENT = 44
 const val CAPTURE_VIDEO_INTENT = 45
 const val CAPTURE_AUDIO_INTENT = 46
-const val PICK_DOCUMENT_INTENT = 47
 const val PICK_CONTACT_INTENT = 48
-const val PICK_SAVE_DIR_INTENT = 50
 
 const val BLOCKED_KEYWORDS_EXPORT_DELIMITER = ","
 const val BLOCKED_KEYWORDS_EXPORT_EXTENSION = ".txt"

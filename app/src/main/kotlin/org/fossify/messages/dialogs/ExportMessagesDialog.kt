@@ -14,6 +14,7 @@ import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.extensions.showErrorToast
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.extensions.value
+import org.fossify.commons.filedialog.SkFiles
 import org.fossify.commons.helpers.MEDIUM_ALPHA
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.messages.R
@@ -23,6 +24,7 @@ import org.fossify.messages.extensions.config
 import org.fossify.messages.helpers.MessagesReader
 import org.fossify.messages.extensions.ThemeSlot
 import org.fossify.messages.extensions.themeColor
+import java.io.File
 
 class ExportMessagesDialog(
     private val activity: SimpleActivity,
@@ -101,7 +103,7 @@ class ExportMessagesDialog(
                         return@getMessagesToExport
                     }
                     val json = Json { encodeDefaults = true }
-                    activity.contentResolver.openOutputStream(uri)!!.buffered()
+                    SkFiles.write(activity, uri)!!.buffered()
                         .use { outputStream ->
                             json.encodeToStream(messagesToExport, outputStream)
                         }
@@ -114,7 +116,11 @@ class ExportMessagesDialog(
                 if (!success) {
                     // delete the file to avoid leaving behind an empty/corrupt file
                     try {
-                        DocumentsContract.deleteDocument(activity.contentResolver, uri)
+                        if (SkFiles.isPath(uri)) {
+                            File(uri.path!!).delete()
+                        } else {
+                            DocumentsContract.deleteDocument(activity.contentResolver, uri)
+                        }
                     } catch (_: Exception) {
                         // ignored because we don't want to show two error messages
                     }

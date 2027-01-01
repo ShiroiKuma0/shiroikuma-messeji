@@ -550,4 +550,28 @@
     <string name="attachment_note_audio">音声</string>
     <string name="attachment_note_contact">連絡先カード</string>
     <string name="attachment_note_file">ファイル</string>
+
+    <!-- 共通のファイルダイアログ：何のファイルか、および UI ページの行 -->
+    <string name="files_access_why">添付ファイルを選んだり保存したり、選んだ場所にバックアップを書き出したりするために、すべてのファイルへのアクセスが必要です。</string>
+    <string name="files_kind_any">すべての種類のファイル</string>
+    <string name="files_kind_video">動画（MP4、3GP、WebM など）</string>
+    <string name="files_attach">メッセージに添付するファイル</string>
+    <string name="files_attachment_save">メッセージの添付ファイル</string>
+    <string name="files_attachments_save">添付ファイルの保存先</string>
+    <string name="files_messages_save">メッセージのバックアップ</string>
+    <string name="files_messages_open">読み込むメッセージのバックアップ</string>
+    <string name="files_keywords_save">ブロックするキーワードの一覧</string>
+    <string name="files_keywords_open">読み込むブロックキーワードの一覧</string>
+    <string name="files_font">追加するフォント</string>
+    <string name="files_own_avatar">自分のメッセージの横に表示する画像</string>
+    <string name="files_exim_directory">アプリの書き出し先</string>
+    <string name="files_exim_save">アプリの設定とデータの書き出し</string>
+    <string name="files_exim_open">読み込むアプリの書き出しファイル</string>
+    <string name="files_diag_directory">診断ファイルのコピー先</string>
+    <string name="files_tag_list">タグ一覧</string>
+    <string name="files_tag_list_desc">ファイルダイアログの検索がタグを調べるための Org ファイルです。姉妹アプリはすべて同じファイルを読みます。現在：%s</string>
+    <string name="files_tag_list_unset">未設定</string>
+    <string name="files_tag_list_open">タグ検索に使うタグ一覧</string>
+    <string name="files_tag_list_clear">タグ一覧を使わない</string>
+    <string name="files_tag_list_no_path">このファイルはパスで読み取れません。端末のストレージにあるファイルを選んでください。</string>
 </resources>

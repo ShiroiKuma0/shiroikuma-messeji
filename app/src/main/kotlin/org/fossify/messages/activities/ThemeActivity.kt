@@ -6,8 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
-import android.provider.DocumentsContract
-import android.provider.Settings
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -35,7 +33,6 @@ import android.widget.LinearLayout
 import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.TextView
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import org.fossify.messages.extensions.setLabelIcon
@@ -65,7 +62,22 @@ import org.fossify.messages.databinding.ItemThemeSwitchBinding
 import org.fossify.messages.databinding.ItemThemeTextBinding
 import org.fossify.messages.databinding.ItemThemeTokenBinding
 import org.fossify.messages.databinding.ItemThemeValueBinding
-import org.fossify.messages.dialogs.AlphaColorPickerDialog
+import org.fossify.commons.dialogs.AlphaColorPickerDialog
+import org.fossify.commons.extensions.baseConfig
+import org.fossify.commons.extensions.openShare
+import org.fossify.commons.filedialog.ChooseDirectory
+import org.fossify.commons.filedialog.DirectoryRequest
+import org.fossify.commons.filedialog.FilesAccess
+import org.fossify.commons.filedialog.OpenFile
+import org.fossify.commons.filedialog.OpenRequest
+import org.fossify.commons.filedialog.SaveFile
+import org.fossify.commons.filedialog.SaveRequest
+import org.fossify.commons.filedialog.SkFileKind
+import org.fossify.commons.filedialog.SkFiles
+import org.fossify.commons.helpers.UiSize
+import org.fossify.commons.helpers.setUiSize
+import org.fossify.commons.helpers.uiSize
+import org.fossify.messages.helpers.FileKinds
 import org.fossify.messages.dialogs.ExportImportDialog
 import org.fossify.messages.dialogs.FontPickerDialog
 import org.fossify.messages.extensions.FontWeightOption
@@ -88,6 +100,7 @@ import org.fossify.messages.extensions.themeColor
 import org.fossify.commons.extensions.formatSize
 import org.fossify.messages.helpers.Diag
 import org.fossify.messages.helpers.MenuPills
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -230,39 +243,33 @@ class ThemeActivity : SimpleActivity() {
     private var pendingFontSlot: ThemeSlot? = null
     private var pendingFontBinding: ItemThemeTextBinding? = null
 
-    private val fontImportLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    private val fontImportLauncher = registerForActivityResult(OpenFile()) { uri ->
         onFontImported(uri)
     }
 
-    private val ownAvatarPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    private val ownAvatarPicker = registerForActivityResult(OpenFile()) { uri ->
         // nothing is stored until the picture has been placed in its circle
         if (uri != null) AvatarCropDialog(this, uri) { buildRows() }
     }
 
-    // Export/Import panel plumbing: the SAF pickers live on the activity, the panel drives them.
+    // Export/Import panel plumbing: the file dialogs are registered on the activity, the panel drives them.
     private var eximDialog: ExportImportDialog? = null
 
-    private val eximDirPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    private val eximDirPicker = registerForActivityResult(ChooseDirectory()) { uri ->
         if (uri != null) {
-            runCatching {
-                contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                )
-            }
             SettingsEximport.setDirUri(this, uri)
             eximDialog?.refreshStatus()
         }
     }
 
     private val eximSaveAsLauncher =
-        registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        registerForActivityResult(SaveFile()) { uri ->
             if (uri != null) {
                 eximDialog?.exportToUri(uri)
             }
         }
 
-    private val eximImportLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    private val eximImportLauncher = registerForActivityResult(OpenFile()) { uri ->
         if (uri != null) {
             eximDialog?.importFrom(uri)
         }
@@ -270,8 +277,16 @@ class ThemeActivity : SimpleActivity() {
 
     // Diagnostics: the export's directory picker, and whether "keep for" changed (clean up on leaving).
     private var diagCleanupDue = false
-    private val diagExportPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    private val diagExportPicker = registerForActivityResult(ChooseDirectory()) { uri ->
         if (uri != null) runDiagExport(uri)
+    }
+
+    // The tag list all sister apps read, for the search of the file dialog.
+    private val tagListPicker = registerForActivityResult(OpenFile()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val path = SkFiles.directory(uri)?.path
+        if (path == null) toast(R.string.files_tag_list_no_path) else baseConfig.tagListPath = path
+        buildRows()
     }
 
     override fun onPause() {
@@ -338,6 +353,7 @@ class ThemeActivity : SimpleActivity() {
             }
             val (icon, role) = sectionLook(section)
             section("theme_" + section.name.lowercase(java.util.Locale.ROOT), section.labelRes, icon, role) {
+                if (section == ThemeSection.FILES) addFileDialogRows()
                 val groups = ThemeGroup.entries.filter { it.section == section }
                 val showSubgroups = groups.size > 1
                 groups.forEach { group ->
@@ -361,6 +377,7 @@ class ThemeActivity : SimpleActivity() {
     }
 
     // The icon of a colour section and what kind of thing the section is.
+    @Suppress("CyclomaticComplexMethod") // one line for each section
     private fun sectionLook(section: ThemeSection): Pair<Int, ThemeSlot> = when (section) {
         ThemeSection.FOUNDATION -> R.drawable.ic_palette_vector to ThemeSlot.SECTION_BASE
         ThemeSection.CONVERSATIONS -> CR.drawable.ic_article_vector to ThemeSlot.SECTION_FRAME
@@ -375,6 +392,8 @@ class ThemeActivity : SimpleActivity() {
         ThemeSection.MENUS -> CR.drawable.ic_three_dots_vector to ThemeSlot.SECTION_REACH
         ThemeSection.LISTS -> CR.drawable.ic_sort_vector to ThemeSlot.SECTION_FRAME
         ThemeSection.BARS -> CR.drawable.ic_drag_handle_vector to ThemeSlot.SECTION_FRAME
+        ThemeSection.SHARE -> CR.drawable.ic_share_outline_vector to ThemeSlot.SECTION_REACH
+        ThemeSection.FILES -> CR.drawable.ic_folder_outline_vector to ThemeSlot.SECTION_FRAME
     }
 
     /** A section's icon in its colour, sized by the label it stands before: the same on heading and chip. */
@@ -638,7 +657,9 @@ class ThemeActivity : SimpleActivity() {
         }
         addNoteRow(getString(R.string.diag_keep_note), 2)
 
-        val lastTree = Diag.getExportTree(this)?.lastPathSegment?.substringAfter(':')?.let { "/sdcard/$it" } ?: "/sdcard/tmp"
+        val lastTree = Diag.getExportTree(this)
+            ?.let { SkFiles.shown(it).replaceFirst(Environment.getExternalStorageDirectory().path, "/sdcard") }
+            ?: "/sdcard/tmp"
         addActionRow(
             label = getString(R.string.diag_export),
             description = getString(R.string.diag_export_descr, lastTree),
@@ -650,14 +671,9 @@ class ThemeActivity : SimpleActivity() {
                 toast(R.string.diag_nothing)
             } else {
                 // first offered at /sdcard/tmp, afterwards where the last export went
-                val tree = Diag.getExportTree(this)
-                diagExportPicker.launch(
-                    if (tree != null) {
-                        DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-                    } else {
-                        DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:tmp")
-                    }
-                )
+                val start = Diag.getExportTree(this)
+                    ?: Uri.fromFile(File(Environment.getExternalStorageDirectory(), "tmp"))
+                diagExportPicker.launch(DirectoryRequest(R.string.files_diag_directory, start))
             }
         }
         addActionRow(
@@ -667,7 +683,7 @@ class ThemeActivity : SimpleActivity() {
             indentLevel = 2,
             icon = RowIcon.SHARE,
         ) {
-            Diag.shareIntent(this)?.let(::startActivity) ?: toast(R.string.diag_nothing)
+            Diag.shareIntent(this)?.let { openShare(it) } ?: toast(R.string.diag_nothing)
         }
         addActionRow(
             label = getString(R.string.diag_purge),
@@ -681,11 +697,6 @@ class ThemeActivity : SimpleActivity() {
     }
 
     private fun runDiagExport(tree: Uri) {
-        runCatching {
-            contentResolver.takePersistableUriPermission(
-                tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            )
-        }
         ensureBackgroundThread {
             val name = runCatching { Diag.exportTo(applicationContext, tree) }.getOrNull()
             runOnUiThread {
@@ -759,6 +770,52 @@ class ThemeActivity : SimpleActivity() {
         UiRoleSection.MENUS -> ThemeGroup.MENUS
         UiRoleSection.LISTS -> ThemeGroup.LISTS
         UiRoleSection.BARS -> ThemeGroup.BARS
+        UiRoleSection.SHARE -> ThemeGroup.SHARE
+        UiRoleSection.FILES -> ThemeGroup.FILES
+    }
+
+    // What the file dialog has beside its colours: the access it needs, the tag list, the measures of its filters.
+    private fun addFileDialogRows() {
+        if (isRPlus()) {
+            val granted = FilesAccess.granted
+            addActionRow(
+                label = getString(CR.string.sk_files_access),
+                description = getString(if (granted) R.string.all_files_access_granted else R.string.all_files_access_needed),
+                opens = true,
+                icon = RowIcon.DIRECTORY,
+            ) { openAllFilesAccessSettings() }
+        }
+
+        val tagList = baseConfig.tagListPath
+        addActionRow(
+            label = getString(R.string.files_tag_list),
+            description = getString(
+                R.string.files_tag_list_desc, tagList.ifEmpty { getString(R.string.files_tag_list_unset) }
+            ),
+            opens = true,
+            icon = RowIcon.VALUE,
+        ) {
+            val start = tagList.ifEmpty { null }?.let { File(it).parentFile }?.let(Uri::fromFile)
+            tagListPicker.launch(OpenRequest(R.string.files_tag_list_open, SkFileKind.ORG, start))
+        }
+        if (tagList.isNotEmpty()) {
+            addActionRow(label = getString(R.string.files_tag_list_clear), icon = RowIcon.RESET) {
+                baseConfig.tagListPath = ""
+                buildRows()
+            }
+        }
+
+        UiSize.entries.forEach { size ->
+            // from half to twice the measure it comes with
+            val least = size.defaultDp / 2
+            addSlider(
+                label = getString(size.labelRes),
+                value = uiSize(size) - least,
+                max = size.defaultDp * 2 - least,
+                icon = RowIcon.SIZE,
+                valueLabel = { "${it + least} dp" },
+            ) { setUiSize(size, it + least) }
+        }
     }
 
     // A swatch row for a commons role: a tap opens the picker, its Default button resets the role.
@@ -801,10 +858,15 @@ class ThemeActivity : SimpleActivity() {
     private fun openExportImport() {
         eximDialog = ExportImportDialog(
             activity = this,
-            onPickDirectory = { eximDirPicker.launch(SettingsEximport.getDirUri(this)) },
-            onSaveAs = { suggestedName -> eximSaveAsLauncher.launch(suggestedName) },
+            onPickDirectory = {
+                eximDirPicker.launch(DirectoryRequest(R.string.files_exim_directory, SettingsEximport.getDirUri(this)))
+            },
+            onSaveAs = { suggestedName ->
+                eximSaveAsLauncher.launch(SaveRequest(R.string.files_exim_save, FileKinds.ARCHIVE, suggestedName))
+            },
             onPickImportFile = {
-                eximImportLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
+                val start = SettingsEximport.getDirUri(this)
+                eximImportLauncher.launch(OpenRequest(R.string.files_exim_open, FileKinds.ARCHIVE, start))
             },
             onChainClosed = { finish() },
         )
@@ -856,7 +918,7 @@ class ThemeActivity : SimpleActivity() {
         // All-files access: needed so an automation broadcast can write to an arbitrary absolute path
         // (e.g. 白い熊's archive folder) outside Download/Documents. API 30+ only.
         if (isRPlus()) {
-            val granted = Environment.isExternalStorageManager()
+            val granted = FilesAccess.granted
             val state = getString(if (granted) R.string.all_files_access_granted else R.string.all_files_access_needed)
             addActionRow(getString(R.string.all_files_access), state, opens = true, indentLevel = 2, icon = RowIcon.DIRECTORY) {
                 openAllFilesAccessSettings()
@@ -908,21 +970,8 @@ class ThemeActivity : SimpleActivity() {
             token.take(TOKEN_ABBREVIATION_EDGE) + "…" + token.takeLast(TOKEN_ABBREVIATION_EDGE)
         }
 
-    // Two OEM-dependent Settings screens, tried in order: the per-app one, then the system-wide list.
-    // The first failure is expected on ROMs that lack the per-app screen, so it is deliberately silent.
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
     private fun openAllFilesAccessSettings() {
-        try {
-            startActivity(
-                Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))
-            )
-        } catch (e: Exception) {
-            try {
-                startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-            } catch (e2: Exception) {
-                showErrorToast(e2)
-            }
-        }
+        if (!FilesAccess.openPage(this)) toast(CR.string.system_service_disabled)
     }
 
     // Date & time display formats, shown above the colour sections. Time-of-day (today's messages)
@@ -1021,7 +1070,7 @@ class ThemeActivity : SimpleActivity() {
             opens = true,
             icon = RowIcon.PICTURE,
         ) {
-            ownAvatarPicker.launch(arrayOf("image/*"))
+            ownAvatarPicker.launch(OpenRequest(R.string.files_own_avatar, SkFileKind.PICTURE))
         }
         if (picked) {
             addActionRow(label = getString(R.string.own_avatar_remove), icon = RowIcon.REMOVE, destructive = true) {
@@ -1346,7 +1395,7 @@ class ThemeActivity : SimpleActivity() {
             onAddFont = {
                 pendingFontSlot = slot
                 pendingFontBinding = b
-                fontImportLauncher.launch(arrayOf("*/*"))
+                fontImportLauncher.launch(OpenRequest(R.string.files_font, FileKinds.FONT))
             },
             onPick = { fileName ->
                 config.setFontFamily(slot.key, fileName)

@@ -173,12 +173,27 @@ to draw that view in code in role colours, as `setupAudio` in `helpers/Attachmen
 The menu icon roles for view, share and block and `MENU_DESTRUCTIVE` are the same items as our
 `ThemeSlot.MENU_ICON_VIEW` / `_SHARE` / `_BLOCK` and `MENU_WARNING`, so those slots are mapped onto them
 in `ThemeSlot.uiRole` — one colour, one row. **Whenever a further slot is mapped, raise the number in
-`UI_ROLES_MIGRATED_KEY`** (`ui_roles_migrated_2` now) so the one-time move of stored colours runs again;
+`UI_ROLES_MIGRATED_KEY`** (`ui_roles_migrated_3` now) so the one-time move of stored colours runs again;
 the flag is kept out of settings archives, and a theme import clears it.
 
 **Commons `7.1.3-sk5` (from 1.10.3+007):** the action of a snackbar — our undo bar's “Undo” — is sized
 by the commons' `FamilyViewInflater` as a normal-height pill with a 6 dp margin. Do not set padding, a
 minimum height or layout params on that action in `ConversationsAdapter`; it would override the fix.
+
+**Commons `7.1.3-sk12` (from 1.10.3+013; first `sk10` in +011): the family's file dialog and share dialog, and no
+system ones.** Android's picker and share sheet never open; without “All files access” the dialog asks for it each time:
+- Files go through the contracts `OpenFile`, `SaveFile`, `ChooseDirectory` (`org.fossify.commons.filedialog`), the kinds
+  of file are in `helpers/PickedFiles.kt`; a share goes through `Activity.openShare`.
+- **What comes back is a `file:` address**, which has no MIME type and cannot be handed to another app:
+  `asContent` turns a picked attachment into an address of our `FileProvider` (`root-path` `storage/`), and a
+  directory is opened with `SkFiles.document`, which also takes the `content:` ones stored by earlier builds.
+- **New files in a chosen directory are made with `createNewFile` only**: it strips every path
+  from it. The name of an attachment comes from its sender, and the app can write everywhere.
+- `MainActivity` asks for “All files access” at a start by hand (`FilesAccess.askAtStart`). An intent of ours that opens it
+  for another reason carries an action, so that it does not ask.
+- `SettingsActivity`, `ThemeActivity` and `ManageBlockedKeywordsActivity` handle a fold themselves (`configChanges`), so
+  that the panel waiting for the file stays; `ThreadActivity` keeps the attachments to be saved in a `ViewModel`.
+- `ThemeSlot.SETTINGS_NOTE` is `UiRole.TEXT_NOTE` (`ui_roles_migrated_3`). The colour picker is the one of the commons.
 
 **A change in the commons is made by the chat of `~/git/shiroikuma-commons`**, never from here: ask it,
 then raise the pin to the `-skN` it publishes. When the pinned version is missing from `~/.m2`, or

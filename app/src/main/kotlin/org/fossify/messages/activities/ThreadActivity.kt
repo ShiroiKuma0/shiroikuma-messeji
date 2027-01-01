@@ -5,8 +5,6 @@ import android.app.Activity
 import android.app.AlarmManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-import android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -15,7 +13,6 @@ import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.ContactsContract
-import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Telephony
 import android.provider.Telephony.Sms.MESSAGE_TYPE_QUEUED
@@ -51,7 +48,9 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.documentfile.provider.DocumentFile
+import androidx.activity.result.ActivityResultLauncher
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.gson.Gson
@@ -84,6 +83,14 @@ import org.fossify.commons.extensions.insetsController
 import org.fossify.commons.extensions.isDynamicTheme
 import org.fossify.commons.extensions.isVisible
 import org.fossify.commons.extensions.launchActivityIntent
+import org.fossify.commons.filedialog.ChooseDirectory
+import org.fossify.commons.filedialog.DirectoryRequest
+import org.fossify.commons.filedialog.OpenFile
+import org.fossify.commons.filedialog.OpenRequest
+import org.fossify.commons.filedialog.SaveFile
+import org.fossify.commons.filedialog.SaveRequest
+import org.fossify.commons.filedialog.SkFileKind
+import org.fossify.commons.filedialog.SkFiles
 import org.fossify.commons.extensions.maybeShowNumberPickerDialog
 import org.fossify.commons.extensions.normalizeString
 import org.fossify.commons.extensions.notificationManager
@@ -178,11 +185,11 @@ import org.fossify.messages.helpers.IS_LAUNCHED_FROM_SHORTCUT
 import org.fossify.messages.helpers.IS_RECYCLE_BIN
 import org.fossify.messages.helpers.MESSAGES_LIMIT
 import org.fossify.messages.helpers.PICK_CONTACT_INTENT
-import org.fossify.messages.helpers.PICK_DOCUMENT_INTENT
-import org.fossify.messages.helpers.PICK_PHOTO_INTENT
-import org.fossify.messages.helpers.PICK_SAVE_DIR_INTENT
-import org.fossify.messages.helpers.PICK_SAVE_FILE_INTENT
-import org.fossify.messages.helpers.PICK_VIDEO_INTENT
+import org.fossify.messages.helpers.FileKinds
+import org.fossify.messages.helpers.asContent
+import org.fossify.messages.helpers.createNewFile
+import org.fossify.messages.helpers.kindToSave
+import org.fossify.messages.helpers.nameToSave
 import org.fossify.messages.helpers.SEARCHED_MESSAGE_ID
 import org.fossify.messages.helpers.THREAD_ATTACHMENT_URI
 import org.fossify.messages.helpers.THREAD_ATTACHMENT_URIS
@@ -247,7 +254,24 @@ class ThreadActivity : SimpleActivity() {
     private var privateContacts = ArrayList<SimpleContact>()
     private var messages: List<Message> = emptyList()
     private val availableSIMCards = ArrayList<SIMCard>()
-    private var pendingAttachmentsToSave: List<Attachment>? = null
+    // Kept through a fold of the phone, which rebuilds this screen under the open file dialog.
+    class PendingSave : ViewModel() {
+        var attachments: List<Attachment>? = null
+    }
+
+    private val pendingSave by lazy { ViewModelProvider(this)[PendingSave::class.java] }
+
+    private val attachmentPicker = registerForActivityResult(OpenFile()) { uri ->
+        if (uri != null) addAttachment(asContent(uri))
+    }
+
+    private val attachmentSaver = registerForActivityResult(SaveFile()) { uri ->
+        if (uri != null) saveAttachments(uri, isDirectory = false)
+    }
+
+    private val attachmentsSaver = registerForActivityResult(ChooseDirectory()) { uri ->
+        if (uri != null) saveAttachments(uri, isDirectory = true)
+    }
     private var capturedImageUri: Uri? = null
     private var loadingOlderMessages = false
     private var allMessagesFetched = false
@@ -583,14 +607,9 @@ class ThreadActivity : SimpleActivity() {
         } else if (data != null) {
             when (requestCode) {
                 CAPTURE_VIDEO_INTENT,
-                PICK_DOCUMENT_INTENT,
-                CAPTURE_AUDIO_INTENT,
-                PICK_PHOTO_INTENT,
-                PICK_VIDEO_INTENT -> addAttachment(data)
+                CAPTURE_AUDIO_INTENT -> addAttachment(data)
 
                 PICK_CONTACT_INTENT -> addContactAttachment(data)
-                PICK_SAVE_FILE_INTENT -> saveAttachments(resultData)
-                PICK_SAVE_DIR_INTENT -> saveAttachments(resultData)
             }
         }
     }
@@ -640,6 +659,7 @@ class ThreadActivity : SimpleActivity() {
             if (isTaskRoot) {
                 Intent(this, MainActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    action = Intent.ACTION_VIEW // not a start by hand: no question about the files access
                     startActivity(this)
                 }
             }
@@ -1712,12 +1732,14 @@ class ThreadActivity : SimpleActivity() {
         launchActivityForResult(intent, CAPTURE_AUDIO_INTENT)
     }
 
-    private fun launchGetContentIntent(mimeTypes: Array<String>, requestCode: Int) {
-        Intent(Intent.ACTION_GET_CONTENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "*/*"
-            putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
-            launchActivityForResult(this, requestCode)
+    private fun pickAttachment(kind: SkFileKind) =
+        launchFileDialog(attachmentPicker, OpenRequest(R.string.files_attach, kind))
+
+    private fun <T> launchFileDialog(launcher: ActivityResultLauncher<T>, request: T) {
+        try {
+            launcher.launch(request)
+        } catch (_: ActivityNotFoundException) {
+            toast(org.fossify.commons.R.string.system_service_disabled, Toast.LENGTH_LONG)
         }
     }
 
@@ -1815,33 +1837,31 @@ class ThreadActivity : SimpleActivity() {
         closeAttachmentPicker()
     }
 
-    private fun saveAttachments(resultData: Intent) {
-        applicationContext.contentResolver.takePersistableUriPermission(
-            resultData.data!!, FLAG_GRANT_READ_URI_PERMISSION or FLAG_GRANT_WRITE_URI_PERMISSION
-        )
-        val destinationUri = resultData.data ?: return
+    private fun saveAttachments(destination: Uri, isDirectory: Boolean) {
+        val attachments = pendingSave.attachments.orEmpty()
+        pendingSave.attachments = null
+        if (attachments.isEmpty()) {
+            // the process was ended while the dialog was open: better said than a “File saved” without a file
+            toast(org.fossify.commons.R.string.unknown_error_occurred)
+            return
+        }
+
         ensureBackgroundThread {
             try {
-                if (DocumentsContract.isTreeUri(destinationUri)) {
-                    val outputDir = DocumentFile.fromTreeUri(this, destinationUri)
-                        ?: return@ensureBackgroundThread
-                    pendingAttachmentsToSave?.forEach { attachment ->
-                        val documentFile = outputDir.createFile(
-                            attachment.mimetype,
-                            attachment.filename.takeIf { it.isNotBlank() }
-                                ?: attachment.uriString.getFilenameFromPath()
-                        ) ?: return@forEach
-                        copyToUri(src = attachment.getUri(), dst = documentFile.uri)
+                if (isDirectory) {
+                    val outputDir = SkFiles.document(this, destination) ?: error(SkFiles.shown(destination))
+                    attachments.forEach { attachment ->
+                        val name = attachment.nameToSave()
+                        val file = createNewFile(outputDir, attachment.mimetype, name) ?: error(name)
+                        copyToUri(src = attachment.getUri(), dst = file.uri)
                     }
                 } else {
-                    copyToUri(pendingAttachmentsToSave!!.first().getUri(), resultData.data!!)
+                    copyToUri(src = attachments.first().getUri(), dst = destination)
                 }
 
                 toast(org.fossify.commons.R.string.file_saved)
             } catch (e: Exception) {
                 showErrorToast(e)
-            } finally {
-                pendingAttachmentsToSave = null
             }
         }
     }
@@ -2108,28 +2128,13 @@ class ThreadActivity : SimpleActivity() {
     }
 
     fun saveMMS(attachments: List<Attachment>) {
-        pendingAttachmentsToSave = attachments
-        if (attachments.size == 1) {
-            val attachment = attachments.first()
-            Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                type = attachment.mimetype
-                addCategory(Intent.CATEGORY_OPENABLE)
-                putExtra(Intent.EXTRA_TITLE, attachment.uriString.split("/").last())
-                launchActivityForResult(
-                    intent = this,
-                    requestCode = PICK_SAVE_FILE_INTENT,
-                    error = org.fossify.commons.R.string.system_service_disabled
-                )
-            }
+        pendingSave.attachments = attachments
+        val single = attachments.singleOrNull()
+        if (single != null) {
+            val request = SaveRequest(R.string.files_attachment_save, single.kindToSave(), single.nameToSave())
+            launchFileDialog(attachmentSaver, request)
         } else {
-            Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-                addCategory(Intent.CATEGORY_DEFAULT)
-                launchActivityForResult(
-                    intent = this,
-                    requestCode = PICK_SAVE_DIR_INTENT,
-                    error = org.fossify.commons.R.string.system_service_disabled
-                )
-            }
+            launchFileDialog(attachmentsSaver, DirectoryRequest(R.string.files_attachments_save))
         }
     }
 
@@ -2415,10 +2420,10 @@ class ThreadActivity : SimpleActivity() {
         }
 
         choosePhoto.setOnClickListener {
-            launchGetContentIntent(arrayOf("image/*"), PICK_PHOTO_INTENT)
+            pickAttachment(SkFileKind.PICTURE)
         }
         chooseVideo.setOnClickListener {
-            launchGetContentIntent(arrayOf("video/*"), PICK_VIDEO_INTENT)
+            pickAttachment(FileKinds.VIDEO)
         }
         takePhoto.setOnClickListener {
             launchCapturePhotoIntent()
@@ -2430,7 +2435,7 @@ class ThreadActivity : SimpleActivity() {
             launchCaptureAudioIntent()
         }
         pickFile.setOnClickListener {
-            launchGetContentIntent(arrayOf("*/*"), PICK_DOCUMENT_INTENT)
+            pickAttachment(FileKinds.ANY)
         }
         pickContact.setOnClickListener {
             launchPickContactIntent()

@@ -17,11 +17,13 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.documentfile.provider.DocumentFile
 import org.fossify.commons.extensions.toast
+import org.fossify.commons.filedialog.SkFiles
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.messages.R
 import org.fossify.messages.extensions.ThemeSlot
 import org.fossify.messages.extensions.themeColor
 import org.fossify.messages.helpers.SettingsEximport
+import org.fossify.messages.helpers.createNewFile
 
 private const val RIPPLE_ALPHA = 0x33000000
 private const val PROGRESS_STEP = 20
@@ -266,9 +268,9 @@ class ExportImportDialog(
         }
         val dir = SettingsEximport.exportDir(activity)
         if (dir == null) {
-            onSaveAs(SettingsEximport.exportFileName()) // no folder set → save-as picker
+            onSaveAs(SettingsEximport.exportFileName()) // no directory set → save-as dialog
         } else {
-            exportToFolder(dir)
+            exportToDirectory(dir)
         }
     }
 
@@ -283,14 +285,14 @@ class ExportImportDialog(
         onPickImportFile()
     }
 
-    private fun exportToFolder(dir: DocumentFile) {
+    private fun exportToDirectory(dir: DocumentFile) {
         val categories = selected()
         setRunning(R.string.eim_export)
         ensureBackgroundThread {
             val result = runCatching {
                 val name = SettingsEximport.exportFileName()
-                val file = dir.createFile("application/zip", name)
-                    ?: error("could not create file in folder")
+                val file = createNewFile(dir, "application/zip", name)
+                    ?: error("could not create file in directory")
                 activity.contentResolver.openOutputStream(file.uri)?.use { stream ->
                     SettingsEximport.export(
                         context = activity,
@@ -312,7 +314,7 @@ class ExportImportDialog(
         setRunning(R.string.eim_export)
         ensureBackgroundThread {
             val result = runCatching {
-                activity.contentResolver.openOutputStream(uri)?.use { stream ->
+                SkFiles.write(activity, uri)?.use { stream ->
                     SettingsEximport.export(
                         context = activity,
                         categories = categories,
